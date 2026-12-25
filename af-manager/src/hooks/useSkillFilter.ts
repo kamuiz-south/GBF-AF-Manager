@@ -1,14 +1,19 @@
 import { useState, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
-import type { AppArtifact } from '../types';
+import type { AppArtifact, Settings } from '../types';
 import { getCleanName } from '../utils/evaluator';
 import { SKILL_MASTER_BY_BASE_ID } from '../data/skillMaster';
 
+// Stable fallbacks: these values are used in hook/effect dependencies, so creating
+// them inline would make them change identity on every render.
+const EMPTY_SKILL_FILTER_FIELDS: number[][] = [[], [], []];
+const EMPTY_SKILL_FILTER_MY_SETS: NonNullable<Settings['skillFilterMySets']> = {};
+
 export function useSkillFilter() {
     const settings = useLiveQuery(() => db.settings.get('global'));
-    const skillFilterFields = settings?.skillFilterFields || [[], [], []];
-    const skillFilterMySets = settings?.skillFilterMySets || {};
+    const skillFilterFields = settings?.skillFilterFields ?? EMPTY_SKILL_FILTER_FIELDS;
+    const skillFilterMySets = settings?.skillFilterMySets ?? EMPTY_SKILL_FILTER_MY_SETS;
     
     const [isSkillFilterOpen, setIsSkillFilterOpen] = useState(false);
 
