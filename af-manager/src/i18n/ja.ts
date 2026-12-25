@@ -10,6 +10,11 @@ export const ja = {
     "UI_SEARCH": "検索",
     "UI_ALL": "すべて",
     "UI_NONE": "なし",
+    "STATUS_CHECK": "チェック",
+    "STATUS_CHECKED": "チェック",
+    "SETTING_PROTECT_CHECKED": "チェック中のAFを保護",
+    "SETTING_PROTECT_CHECKED_DESC": "ゲーム内でチェック済みのAFを廃棄候補から除外します。",
+    "HELP_CHECKED_ICON": "チェック（ゲーム内でチェック済み）",
     "CONFIRM_CLEAR_ALL_DATA": "本当に全てのAFデータを削除しますか？この操作は元に戻せません。",
     "MESSAGE_ALL_DATA_CLEARED": "全てのAFデータを削除しました。",
 

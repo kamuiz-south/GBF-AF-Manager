@@ -27,9 +27,25 @@
         "message": "✅ 全ページ取得完了！下のボタンで送信してください。",
         "description": "Banner message when all pages are collected"
     },
-    "btnGbf": {
-        "message": "🎮 AF一覧を開く",
-        "description": "Button to open Granblue Fantasy Artifact List"
+    "navMove": {
+        "message": "AFページを移動",
+        "description": "Label for the AF page navigation controls"
+    },
+    "navFirst": {
+        "message": "1ページ目へ",
+        "description": "Tooltip for the first page button"
+    },
+    "navPrev": {
+        "message": "前のページへ",
+        "description": "Tooltip for the previous page button"
+    },
+    "navNext": {
+        "message": "次のページへ",
+        "description": "Tooltip for the next page button"
+    },
+    "navLast": {
+        "message": "最後のページへ",
+        "description": "Tooltip for the last page button"
     },
     "btnStart": {
         "message": "▶ 収集開始",

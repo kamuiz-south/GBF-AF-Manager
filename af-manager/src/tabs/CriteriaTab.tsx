@@ -1838,7 +1838,8 @@ export default function CriteriaTab() {
                                                                             <td style={{ padding: '0.3rem 0.5rem', textAlign: 'right', color: 'var(--accent-gold)' }}>{af.evaluationScore != null ? af.evaluationScore.toFixed(1) : '-'}</td>
                                                                             <td style={{ padding: '0.3rem 0.5rem', textAlign: 'center' }}>
                                                                                 {af.is_locked && <span style={{ color: 'var(--accent-gold)', fontSize: 'calc(var(--font-size-sub) * 0.87)', marginRight: '2px' }}>Fav</span>}
-                                                                                {af.is_unnecessary && <span style={{ color: 'var(--accent-purple)', fontSize: 'calc(var(--font-size-sub) * 0.87)' }}>{language === 'en' ? 'Trash' : '不用'}</span>}
+                                                                                {af.is_unnecessary && <span style={{ color: 'var(--accent-purple)', fontSize: 'calc(var(--font-size-sub) * 0.87)', marginRight: '2px' }}>{language === 'en' ? 'Trash' : '不用'}</span>}
+                                                                                {af.is_checked && <span style={{ color: 'var(--accent-success)', fontSize: 'calc(var(--font-size-sub) * 0.87)' }}>{t('STATUS_CHECK')}</span>}
                                                                             </td>
                                                                         </tr>
                                                                     ))}

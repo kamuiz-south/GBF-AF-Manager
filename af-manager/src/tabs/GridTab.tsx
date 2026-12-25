@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Heart, Package, Star, Trash2, Unlock, User, Settings as SettingsIcon } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package, Flag, Star, ThumbsUp, Trash2, Unlock, User, Settings as SettingsIcon } from 'lucide-react';
 import { db } from '../db';
 import { useAppStore } from '../store/useAppStore';
 import { isRareArtifact, getCleanName } from '../utils/evaluator';
 import { useTranslation, type TranslationKey } from '../i18n';
-import { DEFAULT_DESIGN } from '../types';
+import { resolveDesign } from '../utils/applyDesign';
+import { getFooterStatusLabel } from '../utils/statusLabels';
 import { G1_SKILLS, G2_SKILLS, G3_SKILLS, SKILL_MASTER_BY_BASE_ID } from '../data/skillMaster';
 import WeaponIcon from '../components/WeaponIcon';
 import { translateSkill } from '../utils/skillMapping';
@@ -199,10 +200,11 @@ export default function GridTab() {
                             </div>
                             <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
                                 <div style={{ display: 'flex', gap: '0.15rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                                    {selectedArtifact.is_locked && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--favorite-tag-bg)', color: '#000', padding: '2px 5px', borderRadius: '4px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><Heart size={13} /> {language === 'en' ? 'Fav' : 'お気に入り'}</span>}
+                                    {selectedArtifact.is_locked && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--favorite-tag-bg)', color: '#000', padding: '2px 5px', borderRadius: '4px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><Star size={13} /> {language === 'en' ? 'Fav' : 'お気に入り'}</span>}
                                     {selectedArtifact.is_unnecessary && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-purple)', color: '#fff', padding: '2px 5px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><Package size={13} /> {language === 'en' ? 'Trash' : '不用品'}</span>}
+                                    {selectedArtifact.is_checked && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-success)', color: '#fff', padding: '2px 5px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><Flag size={13} /> {t('STATUS_CHECK')}</span>}
                                     {selectedArtifact.discardFlag && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-danger)', color: '#fff', padding: '2px 5px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><Trash2 size={13} /> {language === 'en' ? 'Discard' : '廃棄提案'}</span>}
-                                    {selectedArtifact.keepFlag && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-blue)', color: '#fff', padding: '2px 5px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><Star size={13} /> {language === 'en' ? 'Keep' : '確保提案'}</span>}
+                                    {selectedArtifact.keepFlag && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-blue)', color: '#fff', padding: '2px 5px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}><ThumbsUp size={13} /> {language === 'en' ? 'Keep' : '確保提案'}</span>}
                                 </div>
                                 <span style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)', marginLeft: '0.4rem', whiteSpace: 'nowrap' }}>ID: {selectedArtifact.id}</span>
                                 {selectedArtifact.evaluationScore !== undefined && selectedArtifact.evaluationScore !== null && (
@@ -336,28 +338,32 @@ export default function GridTab() {
                         let textColor = '#fff';
                         let statusText = `Lv${item.level}`;
 
-                        const colors = (settings?.design?.statusColors || DEFAULT_DESIGN.statusColors)!;
+                        const colors = resolveDesign(settings?.design).statusColors!;
 
                         if (item.is_locked && item.discardFlag) {
                             statusColor = colors.conflict.bg;
                             textColor = colors.conflict.text === 'black' ? '#000' : '#fff';
-                            statusText = language === 'en' ? 'Discard?' : '廃棄？';
+                            statusText = getFooterStatusLabel('conflict', language, colors.conflict.useEnglish);
                         } else if (item.keepFlag && !item.is_locked) {
                             statusColor = colors.keep.bg;
                             textColor = colors.keep.text === 'black' ? '#000' : '#fff';
-                            statusText = 'Keep';
+                            statusText = getFooterStatusLabel('keep', language, colors.keep.useEnglish);
                         } else if (item.discardFlag && !item.is_unnecessary) {
                             statusColor = colors.discard.bg;
                             textColor = colors.discard.text === 'black' ? '#000' : '#fff';
-                            statusText = language === 'en' ? 'Discard' : '廃棄';
+                            statusText = getFooterStatusLabel('discard', language, colors.discard.useEnglish);
+                        } else if (item.is_checked) {
+                            statusColor = colors.checked.bg;
+                            textColor = colors.checked.text === 'black' ? '#000' : '#fff';
+                            statusText = getFooterStatusLabel('checked', language, colors.checked.useEnglish);
                         } else if (item.is_locked) {
                             statusColor = colors.fav.bg;
                             textColor = colors.fav.text === 'black' ? '#000' : '#fff';
-                            statusText = 'Fav';
+                            statusText = getFooterStatusLabel('fav', language, colors.fav.useEnglish);
                         } else if (item.is_unnecessary) {
                             statusColor = colors.trash.bg;
                             textColor = colors.trash.text === 'black' ? '#000' : '#fff';
-                            statusText = 'Trash';
+                            statusText = getFooterStatusLabel('trash', language, colors.trash.useEnglish);
                         }
 
                         const isRare = isRareArtifact(item);

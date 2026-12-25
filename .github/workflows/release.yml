@@ -1,0 +1,146 @@
+name: Build and publish desktop release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: "./af-manager/package-lock.json"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./af-manager/src-tauri -> target"
+
+      - name: Verify tag matches app version
+        shell: pwsh
+        run: |
+          $version = (Get-Content af-manager/package.json | ConvertFrom-Json).version
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          if ($version -ne $tag) {
+            throw "package.json version ($version) does not match tag ($tag)."
+          }
+
+      - name: Verify updater secrets and variables
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw "TAURI_SIGNING_PRIVATE_KEY secret is not set."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_UPDATER_PUBLIC_KEY)) {
+            throw "TAURI_UPDATER_PUBLIC_KEY repository variable is not set."
+          }
+          $config = Get-Content af-manager/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.plugins.updater.pubkey -ne $env:TAURI_UPDATER_PUBLIC_KEY) {
+            throw "tauri.conf.json plugins.updater.pubkey does not match TAURI_UPDATER_PUBLIC_KEY."
+          }
+
+      - name: Install dependencies
+        working-directory: ./af-manager
+        run: npm.cmd ci
+
+      - name: Sync Tauri version
+        working-directory: ./af-manager
+        run: node scripts/sync-version.js
+
+      - name: Build installer, updater artifacts, and draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+        with:
+          projectPath: af-manager
+          tagName: ${{ github.ref_name }}
+          releaseName: GBF AF Manager ${{ github.ref_name }}
+          releaseBody: |
+            GBF AF Manager ${{ github.ref_name }} のリリースです。
+            インストール版はアプリ内の「更新開始」から更新できます。
+            ポータブル版は下の ZIP をダウンロードして差し替えてください。
+            自動更新に対応していない旧バージョンからは、手動でインストーラーを実行してください。
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: --config src-tauri/tauri.release.conf.json
+
+      - name: Package installer and Collector archives
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $releaseDir = "af-manager/src-tauri/target/release"
+          $outDir = "release-assets"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $installerFiles = @()
+          $msi = Get-ChildItem (Join-Path $releaseDir "bundle/msi/*.msi") -ErrorAction SilentlyContinue
+          $nsis = Get-ChildItem (Join-Path $releaseDir "bundle/nsis/*.exe") -ErrorAction SilentlyContinue
+          if ($msi) { $installerFiles += $msi.FullName }
+          if ($nsis) { $installerFiles += $nsis.FullName }
+          if ($installerFiles.Count -gt 0) {
+            Compress-Archive -Path $installerFiles `
+              -DestinationPath (Join-Path $outDir "GBF_AF_Manager_installer_$version.zip") -Force
+          }
+
+          $collectorVersion = (Get-Content af-collector/manifest.json | ConvertFrom-Json).version
+          Compress-Archive -Path "af-collector/*" `
+            -DestinationPath (Join-Path $outDir "AF_Collector_$collectorVersion.zip") -Force
+
+      - name: Build portable binary
+        working-directory: ./af-manager
+        run: npm.cmd run tauri -- build --no-bundle --features portable
+
+      - name: Package portable archive
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $releaseDir = "af-manager/src-tauri/target/release"
+          $portableApp = Join-Path $releaseDir "app.exe"
+          if (-not (Test-Path $portableApp)) {
+            throw "Portable binary not found: $portableApp"
+          }
+
+          $portableExe = Join-Path $releaseDir "GBF_AF_Manager.exe"
+          Move-Item -Force $portableApp $portableExe
+
+          $outDir = "release-assets"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          Compress-Archive -Path $portableExe `
+            -DestinationPath (Join-Path $outDir "GBF_AF_Manager_portable_$version.zip") -Force
+
+      - name: Upload archives to the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $files = Get-ChildItem "release-assets/*.zip" | ForEach-Object { $_.FullName }
+          if ($files.Count -eq 0) {
+            throw "No release assets were created."
+          }
+          gh release upload "${{ github.ref_name }}" @files --clobber

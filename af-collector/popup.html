@@ -73,6 +73,9 @@
       margin-bottom: 12px;
       font-size: 13px;
       line-height: 1.6;
+      /* 収集中もボタン位置が動かないよう高さを固定する */
+      height: 130px;
+      overflow: hidden;
     }
 
     .progress-bar-wrap {
@@ -101,7 +104,9 @@
       font-size: 11px;
       color: #f59e0b;
       margin-top: 4px;
-      word-break: break-all;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .btn-row {
@@ -152,12 +157,41 @@
       width: 100%;
     }
 
-    .btn-gbf {
+    .page-nav {
+      display: grid;
+      /* 左右対称：1/Last、←/→ を同じ幅にする */
+      grid-template-columns: 40px 32px 1fr 32px 40px;
+      gap: 6px;
+      align-items: stretch;
+      margin-bottom: 8px;
+    }
+
+    .page-nav button {
+      padding: 8px 0;
       background: rgba(212, 175, 55, 0.15);
       color: #d4af37;
       border: 1px solid rgba(212, 175, 55, 0.3);
-      width: 100%;
       font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .page-nav-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      font-size: 11px;
+      line-height: 1.3;
+      color: #94a3b8;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .page-nav-current {
+      font-size: 10px;
+      line-height: 1.1;
+      color: #64748b;
     }
 
     .controls-wrapper {
@@ -223,12 +257,19 @@
     <div class="pages-missing" id="pagesMissing"></div>
   </div>
 
-  <div class="complete-banner" id="completeBanner" style="display:none" data-i18n="bannerComplete">
-    ✅ 全ページ取得完了！下のボタンで送信してください。
+  <div class="page-nav" id="pageNav">
+    <button id="btnFirst" data-i18n-title="navFirst" title="1ページ目へ">1</button>
+    <button id="btnPrev" data-i18n-title="navPrev" title="前のページへ">←</button>
+    <div class="page-nav-label">
+      <span data-i18n="navMove">AFページを移動</span>
+      <span class="page-nav-current" id="pageNavCurrent"></span>
+    </div>
+    <button id="btnNext" data-i18n-title="navNext" title="次のページへ">→</button>
+    <button id="btnLast" data-i18n-title="navLast" title="最後のページへ">Last</button>
   </div>
 
-  <div class="btn-row" style="margin-bottom:8px">
-    <button class="btn-gbf" id="btnGbf" data-i18n="btnGbf">🎮 AF一覧を開く</button>
+  <div class="complete-banner" id="completeBanner" style="display:none" data-i18n="bannerComplete">
+    ✅ 全ページ取得完了！下のボタンで送信してください。
   </div>
 
   <div class="controls-wrapper" id="controlsWrap">

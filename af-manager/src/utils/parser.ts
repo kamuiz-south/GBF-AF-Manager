@@ -53,10 +53,12 @@ export function parseArtifactData(jsonString: string, baseOrder: number = 0): Ap
         if (parsed && typeof parsed === 'object') {
             if (Array.isArray(parsed.list)) {
                 list = parsed.list;
+            } else if (Array.isArray(parsed.artifacts)) {
+                list = parsed.artifacts;
             } else if (Array.isArray(parsed)) {
                 list = parsed;
             } else {
-                throw new Error("Invalid format: Could not find 'list' array in JSON.");
+                throw new Error("Invalid format: Could not find 'list' or 'artifacts' array in JSON.");
             }
         }
 
@@ -64,6 +66,7 @@ export function parseArtifactData(jsonString: string, baseOrder: number = 0): Ap
             const anyItem = item as any;
             results.push({
                 ...item,
+                is_checked: anyItem.is_checked ?? false,
                 keepFlag: anyItem.keepFlag ?? undefined,
                 discardFlag: anyItem.discardFlag ?? false,
                 evaluationScore: anyItem.evaluationScore ?? 0,

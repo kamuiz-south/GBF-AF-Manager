@@ -83,6 +83,7 @@ export async function runDiscardCalc(settings: Settings, language: string = 'ja'
         const isProtected =
             (b.protectLocked && a.is_locked) ||
             (b.protectKeepFlag && !!a.keepFlag) ||
+            (b.protectChecked && !!a.is_checked) ||
             (b.protectRareAF && isRareArtifact(a)) ||
             (b.protectEquipped && isEquippedAF) ||
             (b.protectMemos && memoIds.has(a.id)) ||

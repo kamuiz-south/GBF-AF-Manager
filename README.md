@@ -20,8 +20,9 @@
 
 ### 2. デスクトップアプリ版 (AF Manager)
 [GitHub Releases](https://github.com/kamuiz-south/GBF-AF-Manager/releases) から最新の `.zip` をダウンロードしてください。
-- **ファイル名**: `GBF_AF_Manager_installer_x.x.x.zip` または `portable_x.x.x.zip`
+- **ファイル名**: `GBF_AF_Manager_installer_x.x.x.zip` または `GBF_AF_Manager_portable_x.x.x.zip`
 - **特徴**: PC上で独立して動作。**ゲームとManagerでブラウザを分けたい場合に最適です。**
+- **更新方法**: インストール版はサイドバー下部のバージョン表示からアプリ内更新を確認できます。ポータブル版はGitHubの最新ZIPをダウンロードして差し替えてください。
 
 ### 3. AF Collector (ブラウザ拡張機能)
 [GitHub Releases](https://github.com/kamuiz-south/GBF-AF-Manager/releases) から `AF_Collector_x.x.x.zip` をダウンロードしてください。
@@ -119,6 +120,77 @@ npx tauri build
 4. AF Collector（ブラウザ拡張機能）のZIPアーカイブ作成
 
 出力先: `releases/` フォルダ
+
+> [!NOTE]
+> `build.bat` は手動配布用のZIPを作成します。自動更新用の署名済みリリースは、次の「自動更新のリリース」のGitHub Actions手順を使用してください。
+
+### 自動更新のリリース（メンテナー向け）
+
+インストール版の自動更新は、Tauri Updater の署名付きリリースを使って配信します。
+ポータブル版は自動更新の対象外で、GitHub の ZIP を差し替えて更新します。
+
+#### 1. 署名キーを作成する（初回のみ）
+
+秘密鍵はリポジトリの外に保存し、**絶対にコミットしないでください**。
+
+```powershell
+cd af-manager
+npm.cmd run tauri -- signer generate -w "$env:USERPROFILE\.tauri\gbf-af-manager.key"
+```
+
+> [!NOTE]
+> PowerShell の実行ポリシーで `npm.ps1` がブロックされる環境では、`npm` の代わりに `npm.cmd` を使用してください。
+
+生成された公開鍵ファイル（`gbf-af-manager.key.pub`）の内容全体（Base64 文字列）を控えます。
+`RW...` で始まる行だけでは Tauri Updater が公開鍵を読み込めないため、必ずファイル全体を使用してください。
+秘密鍵は指定したファイルに保存されます。パスワードを設定した場合は、そのパスワードも安全な場所に保管してください。
+
+#### 2. GitHub に公開鍵と秘密鍵を登録する
+
+リポジトリの **Settings → Secrets and variables → Actions** で以下を登録します。
+
+| 種類 | 名前 | 内容 |
+|---|---|---|
+| Variables | `TAURI_UPDATER_PUBLIC_KEY` | 公開鍵ファイル `.key.pub` の内容全体（Base64） |
+| Secrets | `TAURI_SIGNING_PRIVATE_KEY` | 秘密鍵ファイルの内容 |
+| Secrets | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 秘密鍵のパスワード（設定した場合のみ） |
+
+公開鍵は配布物に埋め込まれるため秘密情報ではありません。秘密鍵は GitHub Secrets とオフラインのバックアップだけに保管してください。
+`tauri.conf.json` の `plugins.updater.pubkey` には公開鍵を設定します。`TAURI_UPDATER_PUBLIC_KEY` は、ビルド時に Updater を有効化するための値としても使用されます。
+
+> [!NOTE]
+> 更新ファイルは Tauri Updater の署名で検証されます。Windows のコード署名（有料の証明書）は使用しないため、初回インストール時に SmartScreen の警告が表示される場合があります。
+
+#### 3. タグを push してリリースする
+
+1. `af-manager/package.json` の `version` を更新する
+2. コミットして `v1.1.4` のようなタグを作成し、push する
+3. GitHub Actions の `Build and publish desktop release` が以下を実行する
+   - バージョンとタグの一致確認
+   - 署名付きインストーラーと `latest.json` の生成
+   - ポータブル ZIP、インストーラー ZIP、AF Collector ZIP の生成
+   - ドラフトリリースへのアップロード
+4. ドラフトリリースの内容を確認して **Publish release** する
+
+> [!IMPORTANT]
+> 自動更新の確認先は `releases/latest/download/latest.json` です。
+> ドラフトのままでは配信されないため、必ずリリースを公開してください。
+
+> [!NOTE]
+> 自動更新に対応していない旧バージョン（v1.1.3以前）からは、最初の1回だけ手動でインストーラーを実行してください。
+> 一度自動更新対応版をインストールすれば、以降はアプリ内から更新できます。
+
+ローカルで署名付きビルドを確認する場合:
+
+```powershell
+cd af-manager
+$env:TAURI_UPDATER_PUBLIC_KEY = "<公開鍵>"
+$env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\gbf-af-manager.key"
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<パスワード>"
+npm.cmd run tauri -- build --config src-tauri/tauri.release.conf.json
+```
+
+通常の `npx tauri build` では署名鍵や更新用ファイルは不要ですが、そのビルドでは自動更新は有効になりません。
 
 ---
 

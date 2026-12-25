@@ -35,6 +35,7 @@ export function useCollectorImport() {
 
         const newItems = artifacts.map((item: any) => ({
             ...item,
+            is_checked: item.is_checked === true,
             keepFlag: undefined as string | undefined,
             discardFlag: false,
             evaluationScore: 0,

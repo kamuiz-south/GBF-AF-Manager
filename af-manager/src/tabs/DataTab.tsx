@@ -35,6 +35,21 @@ export default function DataTab() {
             setStatus({ type: 'idle', message: language === 'en' ? 'Parsing...' : '解析中...' });
             // React の state 更新を画面に反映させてから重い処理に入る
             await new Promise(resolve => setTimeout(resolve, 0));
+            let collectorJson: { af_collector?: boolean } | null = null;
+            try {
+                const parsed = JSON.parse(jsonInput.trim());
+                if (parsed && typeof parsed === 'object' && parsed.af_collector === true) {
+                    collectorJson = parsed;
+                }
+            } catch {
+                // Not a single JSON object; parseArtifactData handles concatenated blocks.
+            }
+            if (collectorJson) {
+                await importCollectorJson(collectorJson);
+                setStatus({ type: 'idle', message: '' });
+                setJsonInput('');
+                return;
+            }
             const existingCount = await db.artifacts.count();
             const newItems = parseArtifactData(jsonInput, existingCount);
             const settings = await db.settings.get('global') || DEFAULT_SETTINGS;

@@ -29,6 +29,8 @@ pnpm-debug.log*
 .env
 .env*.local
 *.local
+# Tauri updater signing keys must never be committed.
+*.key
 
 # --- OS & IDE Files ---
 .vscode/
@@ -42,3 +44,6 @@ desktop.ini
 # --- App Specific ---
 af-manager/src-tauri/target/
 af-manager/src-tauri/gen/
+# Local updater test configuration and artifacts (never release these).
+af-manager/src-tauri/tauri.updater-test.conf.json
+local-update-test/

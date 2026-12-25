@@ -25,6 +25,7 @@ export const DEFAULT_DISCARD_BEHAVIOR: ResolvedDiscardBehavior = {
     targetInventoryCount: MAX_AF_INVENTORY,
     protectLocked: false,
     protectKeepFlag: true,
+    protectChecked: true,
     protectRareAF: true,
     protectEquipped: true,
     protectMemos: true,

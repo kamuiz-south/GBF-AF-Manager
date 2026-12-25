@@ -461,5 +461,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
             sendResponse(getProgress());
             break;
         }
+
+        case 'GET_COLLECTING': {
+            sendResponse({ collecting: state.collecting });
+            break;
+        }
     }
 });

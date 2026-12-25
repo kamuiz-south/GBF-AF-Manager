@@ -19,7 +19,7 @@ const DotCheckbox = ({ label, checked, onChange }: { label: string; checked: boo
     </label>
 );
 
-type FilterKey = 'all' | 'fav' | 'trash' | 'keep' | 'discard';
+type FilterKey = 'all' | 'fav' | 'trash' | 'checked' | 'keep' | 'discard';
 
 export default function ReferenceTab() {
     const { t, language } = useTranslation();
@@ -53,9 +53,10 @@ export default function ReferenceTab() {
                 } else {
                     next.add(key);
                     next.delete('all');
-                    // Exclusive logic: Favorite and Trash
-                    if (key === 'fav') next.delete('trash');
-                    if (key === 'trash') next.delete('fav');
+                    // Exclusive logic: game-side flags (Favorite, Trash, Checked)
+                    if (key === 'fav') { next.delete('trash'); next.delete('checked'); }
+                    if (key === 'trash') { next.delete('fav'); next.delete('checked'); }
+                    if (key === 'checked') { next.delete('fav'); next.delete('trash'); }
                 }
             }
             // Save to storage
@@ -76,6 +77,7 @@ export default function ReferenceTab() {
             let match = true;
             if (filters.has('fav') && !af.is_locked) match = false;
             if (filters.has('trash') && !af.is_unnecessary) match = false;
+            if (filters.has('checked') && !af.is_checked) match = false;
             if (filters.has('keep') && !af.keepFlag) match = false;
             if (filters.has('discard') && !af.discardFlag) match = false;
             return match;
@@ -188,10 +190,11 @@ export default function ReferenceTab() {
 
             {/* Owned Artifact Counts Section */}
             <CollapsibleSection id="owned-artifact-counts" title={language === 'en' ? 'Owned Artifact Counts' : '所持アーティファクト個数'} icon={<Boxes size={18} />}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem', marginBottom: '0.6rem', background: 'rgba(255,255,255,0.03)', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid var(--panel-border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '0.5rem', marginBottom: '0.6rem', background: 'rgba(255,255,255,0.03)', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid var(--panel-border)' }}>
                     <DotCheckbox label={language === 'en' ? 'All' : 'すべて'} checked={filters.has('all')} onChange={() => handleFilterChange('all')} />
                     <DotCheckbox label={language === 'en' ? 'Favorite' : 'お気に入り'} checked={filters.has('fav')} onChange={() => handleFilterChange('fav')} />
                     <DotCheckbox label={language === 'en' ? 'Trash' : '不用品'} checked={filters.has('trash')} onChange={() => handleFilterChange('trash')} />
+                    <DotCheckbox label={t('STATUS_CHECKED')} checked={filters.has('checked')} onChange={() => handleFilterChange('checked')} />
                     <DotCheckbox label={language === 'en' ? 'Keep Sug.' : '確保提案'} checked={filters.has('keep')} onChange={() => handleFilterChange('keep')} />
                     <DotCheckbox label={language === 'en' ? 'Discard Sug.' : '廃棄提案'} checked={filters.has('discard')} onChange={() => handleFilterChange('discard')} />
                 </div>

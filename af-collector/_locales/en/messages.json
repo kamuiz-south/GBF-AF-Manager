@@ -27,9 +27,25 @@
         "message": "✅ All pages collected! Send via the button below.",
         "description": "Banner message when all pages are collected"
     },
-    "btnGbf": {
-        "message": "🎮 Open AF List",
-        "description": "Button to open Granblue Fantasy Artifact List"
+    "navMove": {
+        "message": "Move AF page",
+        "description": "Label for the AF page navigation controls"
+    },
+    "navFirst": {
+        "message": "Go to first page",
+        "description": "Tooltip for the first page button"
+    },
+    "navPrev": {
+        "message": "Go to previous page",
+        "description": "Tooltip for the previous page button"
+    },
+    "navNext": {
+        "message": "Go to next page",
+        "description": "Tooltip for the next page button"
+    },
+    "navLast": {
+        "message": "Go to last page",
+        "description": "Tooltip for the last page button"
     },
     "btnStart": {
         "message": "▶ Start Collection",

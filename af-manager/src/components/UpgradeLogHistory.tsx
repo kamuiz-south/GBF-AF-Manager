@@ -26,6 +26,52 @@ function getChangedArtifacts(entry: UpgradeLogEntry) {
     };
 }
 
+interface UpgradeChangeSummary {
+    newlyKept: number;
+    updated: number;
+    lost: number;
+}
+
+const EMPTY_UPGRADE_SUMMARY: UpgradeChangeSummary = { newlyKept: 0, updated: 0, lost: 0 };
+
+/**
+ * Pair removed AFs with added AFs as updates, then count the unpaired additions
+ * as new acquisitions and the unpaired removals as losses. This keeps a swap from
+ * being counted as both new and lost, while still reflecting partial losses.
+ */
+function getEntryChangeSummary(addedCount: number, removedCount: number): UpgradeChangeSummary {
+    const updated = Math.min(addedCount, removedCount);
+    return {
+        newlyKept: addedCount - updated,
+        updated,
+        lost: removedCount - updated,
+    };
+}
+
+function addUpgradeSummaries(a: UpgradeChangeSummary, b: UpgradeChangeSummary): UpgradeChangeSummary {
+    return {
+        newlyKept: a.newlyKept + b.newlyKept,
+        updated: a.updated + b.updated,
+        lost: a.lost + b.lost,
+    };
+}
+
+function formatUpgradeSummary(summary: UpgradeChangeSummary, language: 'ja' | 'en') {
+    if (language === 'en') {
+        const parts: string[] = [];
+        if (summary.newlyKept > 0) parts.push(`${summary.newlyKept} newly kept`);
+        if (summary.updated > 0) parts.push(`${summary.updated} updated`);
+        if (summary.lost > 0) parts.push(`${summary.lost} lost`);
+        return parts.length > 0 ? parts.join(', ') : 'No changes';
+    }
+
+    const parts: string[] = [];
+    if (summary.newlyKept > 0) parts.push(`${summary.newlyKept}件の新規確保`);
+    if (summary.updated > 0) parts.push(`${summary.updated}件の更新`);
+    if (summary.lost > 0) parts.push(`${summary.lost}件の消失`);
+    return parts.length > 0 ? parts.join('と') : '変更なし';
+}
+
 type DisplayUpgradeLogEntry = UpgradeLogEntry & {
     keptCount: number;
     resolvedTargetCount?: number;
@@ -66,10 +112,19 @@ export default function UpgradeLogHistory() {
 
     // ログ更新時だけ差分を計算する（折りたたみ操作などの再レンダーでは再計算しない）
     const displayLogs = useMemo(
-        () => upgradeLogs.map(log => ({
-            ...log,
-            entries: log.entries.map(entry => {
+        () => upgradeLogs.map(log => {
+            let changeSummary: UpgradeChangeSummary = { ...EMPTY_UPGRADE_SUMMARY };
+            const conditionSummaries = new Map<string, UpgradeChangeSummary>();
+
+            const entries = log.entries.map(entry => {
                 const changed = getChangedArtifacts(entry);
+                const entrySummary = getEntryChangeSummary(changed.newArtifacts.length, changed.oldArtifacts.length);
+                changeSummary = addUpgradeSummaries(changeSummary, entrySummary);
+                conditionSummaries.set(
+                    entry.conditionId,
+                    addUpgradeSummaries(conditionSummaries.get(entry.conditionId) ?? EMPTY_UPGRADE_SUMMARY, entrySummary)
+                );
+
                 return {
                     ...entry,
                     oldArtifacts: showAllArtifacts ? entry.oldArtifacts : changed.oldArtifacts,
@@ -78,8 +133,10 @@ export default function UpgradeLogHistory() {
                     resolvedTargetCount: resolveTargetCount(entry, conditionMap.get(entry.conditionId)),
                     commonIds: showAllArtifacts ? changed.commonIds : EMPTY_IDS,
                 } as DisplayUpgradeLogEntry;
-            }),
-        })),
+            });
+
+            return { ...log, entries, changeSummary, conditionSummaries };
+        }),
         [upgradeLogs, showAllArtifacts, conditionMap]
     );
     const [expandedLogs, setExpandedLogs] = useState<Record<number, boolean>>({});
@@ -270,7 +327,7 @@ export default function UpgradeLogHistory() {
                                         </span>
                                     </div>
                                     <span style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)' }}>
-                                        {log.entries.length} {language === 'en' ? 'changes' : '件の変更'}
+                                        {formatUpgradeSummary(log.changeSummary, language)}
                                     </span>
                                 </div>
                                 {isLogExpanded && (
@@ -281,6 +338,7 @@ export default function UpgradeLogHistory() {
                                             const priority = entriesForCond[0].priority;
                                             const condKey = `${log.id}__${condId}`;
                                             const isCondExpanded = !!expandedConditions[condKey];
+                                            const conditionSummary = log.conditionSummaries.get(condId) ?? EMPTY_UPGRADE_SUMMARY;
                                             return (
                                                 <div key={condId} className="upgrade-log-cond-card">
                                                     <div
@@ -293,7 +351,7 @@ export default function UpgradeLogHistory() {
                                                             <span style={{ fontWeight: 600, fontSize: 'var(--font-size-sub)', color: 'var(--text-main)' }}>{condName}</span>
                                                         </div>
                                                         <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.9)', color: 'var(--text-muted)' }}>
-                                                            {entriesForCond.length} {language === 'en' ? 'subgroups' : '箇所の変更'}
+                                                            {formatUpgradeSummary(conditionSummary, language)}
                                                         </span>
                                                     </div>
                                                     {isCondExpanded && (

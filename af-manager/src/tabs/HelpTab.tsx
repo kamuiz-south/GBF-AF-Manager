@@ -1,4 +1,4 @@
-import { BookOpen, Database, List, Grid, Filter, Settings as SettingsIcon, Heart, Trash2, Star, ChevronRight, Package, AlertTriangle, Library } from 'lucide-react';
+import { BookOpen, Database, List, Grid, Filter, Settings as SettingsIcon, Trash2, Star, ThumbsUp, ChevronRight, Package, Flag, AlertTriangle, Library } from 'lucide-react';
 import { useTranslation } from '../i18n';
 
 const Section = ({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) => (
@@ -41,7 +41,7 @@ const SettingItem = ({ title, children }: { title: string; children: React.React
 );
 
 export default function HelpTab() {
-    const { language } = useTranslation();
+    const { t, language } = useTranslation();
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '820px', margin: '0 auto', paddingBottom: '3rem' }}>
             <header>
@@ -128,9 +128,10 @@ export default function HelpTab() {
                 <div style={{ marginTop: '1rem', fontSize: 'var(--font-size-main)', color: 'var(--text-muted)' }}>
                     <strong style={{ color: 'var(--text-main)' }}>{language === 'en' ? 'Status Icon Meanings:' : 'ステータスアイコンの意味：'}</strong>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.5rem', marginTop: '0.4rem' }}>
-                        <span><Heart size={13} style={{ color: 'var(--accent-gold)' }} /> {language === 'en' ? 'Favorite (Locked in-game)' : 'お気に入り（ゲーム内でロック済み）'}</span>
+                        <span><Star size={13} style={{ color: 'var(--accent-gold)' }} /> {language === 'en' ? 'Favorite (Locked in-game)' : 'お気に入り（ゲーム内でロック済み）'}</span>
                         <span><Package size={13} style={{ color: 'var(--accent-purple)' }} /> {language === 'en' ? 'Triscar (Trash in-game)' : '不用品（ゲーム内で設定済み）'}</span>
-                        <span><Star size={13} style={{ color: 'var(--accent-blue)' }} /> {language === 'en' ? 'Keep Suggestion (Matches AF Keep Conditions)' : '確保提案（確保AF条件に合致）'}</span>
+                        <span><Flag size={13} style={{ color: 'var(--accent-success)' }} /> {t('HELP_CHECKED_ICON')}</span>
+                        <span><ThumbsUp size={13} style={{ color: 'var(--accent-blue)' }} /> {language === 'en' ? 'Keep Suggestion (Matches AF Keep Conditions)' : '確保提案（確保AF条件に合致）'}</span>
                         <span><Trash2 size={13} style={{ color: 'var(--accent-danger)' }} /> {language === 'en' ? 'Discard Suggestion (Judged unnecessary by evaluation score)' : '廃棄提案（評価計算の結果、不要と判断）'}</span>
                     </div>
                 </div>
@@ -142,7 +143,7 @@ export default function HelpTab() {
                 <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-main)', lineHeight: 1.6 }}>
                     {language === 'en' ? 'Displays imported AFs in a grid format similar to the in-game visuals. The detail panel at the top shows information for the selected AF. Can be filtered by Element and Weapon Kind to assist with comparison and organization.' : '取り込んだAFをゲーム内の見た目に近いグリッド形式で表示します。上部の詳細パネルに選択中のAFの情報を表示します。属性・武器種でフィルタリングでき、ゲーム画面との比較と整理を補助します。'}
                 </p>
-                <Note>{language === 'en' ? 'Discard and Keep suggestions can be seen at a glance via badges on the cards.' : '廃棄提案・確保提案はカードのバッジでひと目で確認できます。'}</Note>
+                <Note>{language === 'en' ? 'Discard and Keep suggestions, as well as checked status, can be seen at a glance via badges and the card footer.' : '廃棄提案・確保提案・チェック状態はカードのバッジとフッターでひと目で確認できます。'}</Note>
             </Section>
 
             {/* ── 確保AF条件 ──────────── */}
@@ -226,8 +227,8 @@ export default function HelpTab() {
                     </SettingItem>
                     <SettingItem title={language === 'en' ? 'Discard Settings' : 'AF廃棄設定'}>
                         {language === 'en'
-                            ? 'Set the target inventory count and protection rules for packaged AFs, favorites, kept/equipped/memo AFs, Lv5/☆5 skills, and specific elements.'
-                            : '目標所持数と保護条件を設定します。不用品の扱い、お気に入り・確保AF・装備中・メモ付き・Lv5・☆5・特定属性などを保護できます。'}
+                            ? 'Set the target inventory count and protection rules for packaged AFs, favorites, checked/kept/equipped/memo AFs, Lv5/☆5 skills, and specific elements.'
+                            : '目標所持数と保護条件を設定します。不用品の扱い、お気に入り・チェック済み・確保AF・装備中・メモ付き・Lv5・☆5・特定属性などを保護できます。'}
                     </SettingItem>
                     <SettingItem title={language === 'en' ? 'Auto Flag Update' : '自動フラグ更新'}>
                         {language === 'en'

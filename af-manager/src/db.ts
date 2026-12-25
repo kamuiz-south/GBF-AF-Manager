@@ -29,5 +29,12 @@ db.version(5).stores({
     upgradeLogs: '++id, timestamp',
     keepFlagSnapshot: 'id'
 });
+db.version(6).stores({
+    artifacts: 'id, artifact_id, attribute, kind, is_locked, is_unnecessary, keepFlag, discardFlag, evaluationScore, inventoryOrder'
+}).upgrade(async tx => {
+    await tx.table('artifacts').toCollection().modify((artifact: AppArtifact) => {
+        if (artifact.is_checked === undefined) artifact.is_checked = false;
+    });
+});
 
 export { db };

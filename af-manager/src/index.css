@@ -132,6 +132,39 @@ body {
   will-change: transform, backdrop-filter;
 }
 
+.sidebar-version-button {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  letter-spacing: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  transition: color 0.18s ease, text-decoration-color 0.18s ease;
+}
+
+.sidebar-version-button:hover:not(:disabled) {
+  color: var(--text-main);
+  text-decoration-color: currentColor;
+}
+
+.sidebar-version-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 2px;
+}
+
+.sidebar-version-button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
 .main-content {
   flex: 1;
   overflow-y: auto;

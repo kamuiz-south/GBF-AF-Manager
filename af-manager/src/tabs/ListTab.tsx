@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Search, ArrowUpDown, ArrowUp, ArrowDown, Heart, Package, Star, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Settings as SettingsIcon } from 'lucide-react';
+import { Search, ArrowUpDown, ArrowUp, ArrowDown, Package, Flag, Star, ThumbsUp, Trash2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Settings as SettingsIcon } from 'lucide-react';
 import { db } from '../db';
 import { MAX_AF_INVENTORY } from '../constants';
 import { DEFAULT_DESIGN, type AppArtifact } from '../types';
@@ -299,9 +300,10 @@ export default function ListTab() {
                 (filterStatus === '' ||
                     (filterStatus === 'fav' && a.is_locked) ||
                     (filterStatus === 'trash' && a.is_unnecessary) ||
+                    (filterStatus === 'checked' && a.is_checked) ||
                     (filterStatus === 'keep' && a.keepFlag) ||
                     (filterStatus === 'discard' && a.discardFlag) ||
-                    (filterStatus === 'none' && !a.is_locked && !a.is_unnecessary && !a.keepFlag && !a.discardFlag)
+                    (filterStatus === 'none' && !a.is_locked && !a.is_unnecessary && !a.is_checked && !a.keepFlag && !a.discardFlag)
                 ) &&
                 (
                     searchTerm === '' || (
@@ -464,6 +466,7 @@ export default function ListTab() {
                     <option value="">{language === 'en' ? 'Status: All' : '状態: すべて'}</option>
                     <option value="fav">{language === 'en' ? 'Favorite' : 'お気に入り'}</option>
                     <option value="trash">{language === 'en' ? 'Trash' : '不用品'}</option>
+                    <option value="checked">{t('STATUS_CHECKED')}</option>
                     <option value="keep">{language === 'en' ? 'Keep' : '確保提案'}</option>
                     <option value="discard">{language === 'en' ? 'Discard' : '廃棄提案'}</option>
                     <option value="none">{language === 'en' ? 'None' : 'ラベルなし'}</option>
@@ -567,7 +570,7 @@ export default function ListTab() {
                                     <div style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{a.id}</div>
                                 </td>
                                 <td style={{ ...tdStyle, width: columnWidths.name, minWidth: columnWidths.name }}>
-                                    <div style={{ fontWeight: 600, whiteSpace: 'nowrap' }} title={getArtifactNameTitle(a, language)}>{a.name}</div>
+                                    <ArtifactNameTooltip artifact={a} language={language} />
                                 </td>
                                 <td style={tdStyle}><span style={{ minWidth: '4em', display: 'inline-block' }}>{t(`ATTR_${a.attribute}` as TranslationKey, a.attribute)} / {t(`WPN_${a.kind}` as TranslationKey, a.kind)}</span></td>
                                 <td style={tdStyle}>{a.level}/{a.max_level}</td>
@@ -581,9 +584,10 @@ export default function ListTab() {
                                 <td style={tdStyle}>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '260px' }}>
                                         <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                                            {a.is_locked && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--favorite-tag-bg)', color: '#000', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', fontWeight: 600 }}><Heart size={12} /> {language === 'en' ? 'Fav' : 'お気に入り'}</span>}
+                                            {a.is_locked && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--favorite-tag-bg)', color: '#000', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px', fontWeight: 600 }}><Star size={12} /> {language === 'en' ? 'Fav' : 'お気に入り'}</span>}
                                             {a.is_unnecessary && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-purple)', color: '#fff', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}><Package size={12} /> {language === 'en' ? 'Trash' : '不用品'}</span>}
-                                            {a.keepFlag && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-blue)', color: '#fff', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}><Star size={12} /> {language === 'en' ? 'Keep' : '確保提案'}</span>}
+                                            {a.is_checked && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-success)', color: '#fff', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}><Flag size={12} /> {t('STATUS_CHECK')}</span>}
+                                            {a.keepFlag && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-blue)', color: '#fff', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}><ThumbsUp size={12} /> {language === 'en' ? 'Keep' : '確保提案'}</span>}
                                             {a.discardFlag && <span style={{ fontSize: 'calc(var(--font-size-sub) * 0.87)', background: 'var(--accent-danger)', color: '#fff', padding: '2px 4px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}><Trash2 size={12} /> {language === 'en' ? 'Discard' : '廃棄提案'}</span>}
                                         </div>
                                         {a.keepFlag && (() => {
@@ -665,6 +669,155 @@ export default function ListTab() {
                 theme={theme}
             />
         </div>
+    );
+}
+
+function ArtifactNameTooltip({ artifact, language }: { artifact: AppArtifact; language: 'ja' | 'en' }) {
+    const [hoveredRect, setHoveredRect] = useState<DOMRect | null>(null);
+    const position = getInventoryPosition(artifact);
+    const tooltipId = `artifact-position-${artifact.id}`;
+
+    useEffect(() => {
+        if (!hoveredRect) return;
+
+        const clearTooltip = () => setHoveredRect(null);
+        window.addEventListener('scroll', clearTooltip, true);
+        window.addEventListener('resize', clearTooltip);
+        window.addEventListener('hashchange', clearTooltip);
+
+        return () => {
+            window.removeEventListener('scroll', clearTooltip, true);
+            window.removeEventListener('resize', clearTooltip);
+            window.removeEventListener('hashchange', clearTooltip);
+        };
+    }, [hoveredRect]);
+
+    if (!position) {
+        return <div style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{artifact.name}</div>;
+    }
+
+    const detail = formatInventoryPosition(position, language);
+    const pageLabel = language === 'en'
+        ? `Page ${position.page}`
+        : `${toFullWidthDigits(String(position.page))}Ｐ`;
+
+    let tooltip = null;
+    if (hoveredRect) {
+        const margin = 8;
+        const maxWidth = Math.min(280, window.innerWidth - margin * 2);
+        const minWidth = Math.min(200, maxWidth);
+        const left = Math.min(
+            Math.max(hoveredRect.left, margin),
+            window.innerWidth - maxWidth - margin
+        );
+        const spaceAbove = hoveredRect.top - margin;
+        const spaceBelow = window.innerHeight - hoveredRect.bottom - margin;
+        const placeBelow = spaceAbove < 200 && spaceBelow >= spaceAbove;
+        const top = placeBelow ? hoveredRect.bottom + margin : hoveredRect.top - margin;
+
+        tooltip = createPortal(
+            <div
+                id={tooltipId}
+                role="tooltip"
+                style={{
+                    position: 'fixed',
+                    left,
+                    top,
+                    width: 'max-content',
+                    maxWidth,
+                    minWidth,
+                    transform: placeBelow ? undefined : 'translateY(-100%)',
+                    zIndex: 1000,
+                    pointerEvents: 'none',
+                    background: 'var(--bg-color)',
+                    border: '2px solid var(--panel-border)',
+                    borderRadius: '10px',
+                    padding: '0.65rem 0.75rem',
+                    boxShadow: '0 8px 30px rgba(0,0,0,0.55)',
+                    color: 'var(--text-main)',
+                    fontSize: 'var(--font-size-sub)',
+                }}
+            >
+                <div style={{ fontWeight: 600, marginBottom: '0.2rem', overflowWrap: 'anywhere' }}>
+                    {artifact.name}
+                </div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 'calc(var(--font-size-sub) * 0.92)', marginBottom: '0.55rem' }}>
+                    {language === 'en' ? `In-game: ${detail}` : `ゲーム内表示：${detail}`}
+                </div>
+                <div
+                    aria-hidden="true"
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(5, 1em)',
+                        gridAutoRows: '1em',
+                        gap: '0.06em',
+                        justifyContent: 'center',
+                        placeItems: 'center',
+                        fontSize: '1.05em',
+                        lineHeight: 1,
+                    }}
+                >
+                    {Array.from({ length: GAME_UI_ROWS * GAME_UI_COLUMNS }, (_, index) => {
+                        const row = Math.floor(index / GAME_UI_COLUMNS) + 1;
+                        const column = (index % GAME_UI_COLUMNS) + 1;
+                        const isTarget = row === position.row && column === position.column;
+                        return (
+                            <span
+                                key={index}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '1em',
+                                    height: '1em',
+                                }}
+                            >
+                                {isTarget ? (
+                                    <Star
+                                        size="1em"
+                                        fill="currentColor"
+                                        strokeWidth={1}
+                                        style={{ color: 'var(--accent-gold)' }}
+                                    />
+                                ) : (
+                                    <span style={{
+                                        display: 'block',
+                                        width: '0.9em',
+                                        height: '0.9em',
+                                        background: 'var(--text-main)',
+                                    }} />
+                                )}
+                            </span>
+                        );
+                    })}
+                </div>
+                <div aria-hidden="true" style={{
+                    textAlign: 'center',
+                    marginTop: '0.4rem',
+                    color: 'var(--accent-gold)',
+                    fontSize: 'calc(var(--font-size-sub) * 0.9)',
+                    fontWeight: 600,
+                }}>
+                    {pageLabel}
+                </div>
+            </div>,
+            document.body
+        );
+    }
+
+    return (
+        <>
+            <div
+                style={{ fontWeight: 600, whiteSpace: 'nowrap' }}
+                aria-label={getArtifactNameTitle(artifact, language)}
+                aria-describedby={hoveredRect ? tooltipId : undefined}
+                onMouseEnter={event => setHoveredRect(event.currentTarget.getBoundingClientRect())}
+                onMouseLeave={() => setHoveredRect(null)}
+            >
+                {artifact.name}
+            </div>
+            {tooltip}
+        </>
     );
 }
 

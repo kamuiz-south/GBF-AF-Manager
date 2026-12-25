@@ -6,6 +6,8 @@ export interface SkillInfo {
   is_max_quality: boolean;
   effect_value: string;
   icon_image: string;
+  is_highlight?: boolean;
+  popularity_rank?: number;
 }
 
 export interface ArtifactRaw {
@@ -27,6 +29,7 @@ export interface ArtifactRaw {
   exp_width: number;
   is_locked: boolean;
   is_unnecessary: boolean;
+  is_checked: boolean; // checked in-game (added by the game server migration)
   equip_npc_info: [] | { user_npc_id: number; image: string; name: string };  // [] = not equipped; object = equipped character
 }
 
@@ -100,11 +103,13 @@ export interface Condition {
 export interface FooterColorSetting {
   bg: string;
   text: 'white' | 'black';
+  useEnglish?: boolean; // Show this footer status label in English even in Japanese UI
 }
 
 export interface ArtifactStatusColors {
   fav: FooterColorSetting;
   trash: FooterColorSetting;
+  checked: FooterColorSetting;
   keep: FooterColorSetting;
   discard: FooterColorSetting;
   conflict: FooterColorSetting;
@@ -178,6 +183,7 @@ export const DEFAULT_DESIGN: AppDesignSettings = {
   statusColors: {
     fav: { bg: '#fbbf24', text: 'black' },
     trash: { bg: '#8b5cf6', text: 'white' },
+    checked: { bg: '#10b981', text: 'black' },
     keep: { bg: '#3b82f6', text: 'white' },
     discard: { bg: '#ef4444', text: 'white' },
     conflict: { bg: '#d97706', text: 'white' },
@@ -219,6 +225,7 @@ export interface Settings {
     targetInventoryCount: number;
     protectLocked: boolean;   // default false; missing values resolve to false
     protectKeepFlag: boolean;
+    protectChecked?: boolean; // protect AFs checked in-game (default true)
     protectRareAF: boolean;  // protect rare AFs from discard flag
     protectEquipped: boolean; // protect equipped AFs from discard flag
     protectMemos?: boolean;   // protect AFs that have a memo associated with them (default true)

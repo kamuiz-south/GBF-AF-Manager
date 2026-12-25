@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "1.1.3"
+version = "1.1.4"
 description = "A Tauri App"
 authors = ["you"]
 license = ""
@@ -28,6 +28,8 @@ tauri-plugin-single-instance = "2"
 axum = "0.7"
 tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.5", features = ["cors"] }
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
 
 [features]
 default = []

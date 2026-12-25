@@ -1,4 +1,4 @@
-import { useEffect, useRef, useLayoutEffect } from 'react';
+import { useEffect, useRef, useLayoutEffect, useState } from 'react';
 import { HashRouter, NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Database, List, Grid, Filter, Settings as SettingsIcon, ShieldCheck, Trash2, BookOpen, Library, ZoomIn, ZoomOut, Check, Info, AlertCircle } from 'lucide-react';
 import type { ToastItem } from './store/useAppStore';
@@ -17,10 +17,23 @@ import { runDiscardCalc } from './utils/discardCalc';
 import { alertUnnecessaryKeeps } from './utils/alertUnnecessaryKeeps';
 import { saveKeepFlagSnapshot, generateUpgradeLog } from './utils/upgradeLogger';
 import { useAppStore } from './store/useAppStore';
-import { DEFAULT_DESIGN, type AppDesignSettings, type Settings } from './types';
+import type { AppDesignSettings, Settings } from './types';
 import { applyDesignToDocument, resolveDesign } from './utils/applyDesign';
 import { useGlobalDataReceiver } from './hooks/useGlobalDataReceiver';
 import { useTranslation } from './i18n';
+import UpdateDialog from './components/UpdateDialog';
+import {
+  checkForTauriUpdate,
+  checkForUpdate,
+  getAppVariant,
+  installTauriUpdate,
+  isUpdaterConfigured,
+  type AppVariant,
+  type NativeUpdate,
+  type UpdateInstallStage,
+  type UpdateProgress,
+  type UpdateRelease,
+} from './utils/updateChecker';
 
 // Per-tab zoom overlay component
 function TabZoomOverlay({ design, tabZoom, onAdjustZoom }: { design: AppDesignSettings; tabZoom: number; onAdjustZoom: (delta: number) => void }) {
@@ -91,6 +104,32 @@ function AppInner({ initialSettings }: { initialSettings?: Settings }) {
   const collapsed = useAppStore(state => state.sidebarCollapsed);
   const setCollapsed = useAppStore(state => state.setSidebarCollapsed);
   const setGlobalSettings = useAppStore(state => state.setGlobalSettings);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateRelease | null>(null);
+  const [appVariant, setAppVariant] = useState<AppVariant>('browser');
+  const [nativeUpdate, setNativeUpdate] = useState<NativeUpdate | null>(null);
+  const [updaterConfigured, setUpdaterConfigured] = useState(false);
+  const [updateStage, setUpdateStage] = useState<UpdateInstallStage>('idle');
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+  const [updateError, setUpdateError] = useState('');
+  const currentVersion = import.meta.env.VITE_APP_VERSION || '1.1.4';
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const variant = await getAppVariant();
+      if (cancelled) return;
+      setAppVariant(variant);
+
+      if (variant === 'installed') {
+        const configured = await isUpdaterConfigured();
+        if (!cancelled) setUpdaterConfigured(configured);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useGlobalDataReceiver();
 
@@ -122,7 +161,7 @@ function AppInner({ initialSettings }: { initialSettings?: Settings }) {
   const updateDesign = async (patch: Partial<AppDesignSettings>) => {
     const current = await db.settings.get('global');
     if (current) {
-      const design = { ...DEFAULT_DESIGN, ...(current.design ?? {}), ...patch };
+      const design = resolveDesign({ ...(current.design ?? {}), ...patch });
       await db.settings.put({ ...current, design });
     }
   };
@@ -159,6 +198,127 @@ function AppInner({ initialSettings }: { initialSettings?: Settings }) {
     handleDiscardCalc(language);
   };
 
+  const showLatestUpdateToast = () => {
+    useAppStore.getState().showToast(
+      language === 'en'
+        ? `You are on the latest version (v${currentVersion}).`
+        : `最新バージョンです（v${currentVersion}）。`,
+      'success',
+      4000,
+    );
+  };
+
+  const showUpdateCheckErrorToast = () => {
+    useAppStore.getState().showToast(
+      language === 'en'
+        ? 'Could not check for updates. Please try again later.'
+        : 'アップデートの確認に失敗しました。時間をおいて再度お試しください。',
+      'error',
+      5000,
+    );
+  };
+
+  const closeUpdateDialog = () => {
+    if (updateStage === 'downloading' || updateStage === 'installing') return;
+
+    if (nativeUpdate) {
+      void nativeUpdate.update.close().catch((error) => {
+        console.error('Failed to close the update resource:', error);
+      });
+    }
+
+    setNativeUpdate(null);
+    setAvailableUpdate(null);
+    setUpdateStage('idle');
+    setUpdateProgress(null);
+    setUpdateError('');
+  };
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+
+    try {
+      if (appVariant === 'installed' && updaterConfigured) {
+        try {
+          const native = await checkForTauriUpdate();
+          if (native) {
+            setNativeUpdate(native);
+            setAvailableUpdate(native.release);
+          } else {
+            showLatestUpdateToast();
+          }
+          return;
+        } catch (error) {
+          console.error('Native update check failed, falling back to GitHub:', error);
+          const result = await checkForUpdate(currentVersion);
+          if (result.hasUpdate) {
+            setNativeUpdate(null);
+            setAvailableUpdate(result.latest);
+            useAppStore.getState().showToast(
+              language === 'en'
+                ? 'Automatic update check failed. You can download the latest installer from GitHub.'
+                : '自動更新の確認に失敗しました。GitHubから最新のインストーラーをダウンロードできます。',
+              'info',
+              5000,
+            );
+            return;
+          }
+          showUpdateCheckErrorToast();
+          return;
+        }
+      }
+
+      const result = await checkForUpdate(currentVersion);
+      if (result.hasUpdate) {
+        setNativeUpdate(null);
+        setAvailableUpdate(result.latest);
+      } else {
+        showLatestUpdateToast();
+      }
+    } catch (error) {
+      console.error('Update check failed:', error);
+      showUpdateCheckErrorToast();
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleStartUpdate = async () => {
+    if (!nativeUpdate || updateStage === 'downloading' || updateStage === 'installing') return;
+
+    setUpdateStage('downloading');
+    setUpdateProgress({ stage: 'downloading', downloaded: 0, total: 0 });
+    setUpdateError('');
+
+    try {
+      await installTauriUpdate(nativeUpdate.update, (progress) => {
+        setUpdateStage(progress.stage);
+        setUpdateProgress(progress);
+      });
+
+      setUpdateStage('idle');
+      setUpdateProgress(null);
+      setNativeUpdate(null);
+      setAvailableUpdate(null);
+      useAppStore.getState().showToast(
+        language === 'en'
+          ? 'The update has been installed. Please restart the app.'
+          : '更新をインストールしました。アプリを再起動してください。',
+        'success',
+        8000,
+      );
+    } catch (error) {
+      console.error('Update installation failed:', error);
+      setUpdateStage('error');
+      setUpdateError(
+        language === 'en'
+          ? 'The update could not be installed. Please download the latest installer from GitHub.'
+          : '更新のインストールに失敗しました。GitHubから最新のインストーラーをダウンロードしてください。',
+      );
+    }
+  };
+
   const sidebarStyle: React.CSSProperties = {
     width: collapsed ? '60px' : '165px',
     minWidth: collapsed ? '60px' : '165px',
@@ -182,7 +342,8 @@ function AppInner({ initialSettings }: { initialSettings?: Settings }) {
   );
 
   return (
-    <div className="app-container">
+    <>
+      <div className="app-container">
       <aside className="sidebar" style={sidebarStyle}>
         {/* Toggle button */}
         <button
@@ -288,9 +449,19 @@ function AppInner({ initialSettings }: { initialSettings?: Settings }) {
           fontSize: '9px', color: 'var(--text-muted)',
           letterSpacing: '0.05em', whiteSpace: 'nowrap', overflow: 'hidden',
           opacity: collapsed ? 0 : 0.7, height: '12px',
+          pointerEvents: collapsed ? 'none' : 'auto',
           transition: 'opacity 0.22s ease'
         }}>
-          v{import.meta.env.VITE_APP_VERSION || '1.1.3'}
+          <button
+            type="button"
+            className="sidebar-version-button"
+            onClick={handleCheckUpdate}
+            disabled={checkingUpdate || collapsed}
+            title={language === 'en' ? 'Check for updates' : 'アップデートを確認'}
+            aria-label={language === 'en' ? 'Check for updates' : 'アップデートを確認'}
+          >
+            {checkingUpdate ? (language === 'en' ? 'Checking...' : '確認中…') : `v${currentVersion}`}
+          </button>
         </div>
       </aside>
 
@@ -333,7 +504,23 @@ function AppInner({ initialSettings }: { initialSettings?: Settings }) {
           )}
         </div>
       </main>
-    </div>
+      </div>
+
+      {availableUpdate && (
+        <UpdateDialog
+          currentVersion={currentVersion}
+          release={availableUpdate}
+          variant={appVariant}
+          language={language}
+          canAutoUpdate={appVariant === 'installed' && !!nativeUpdate}
+          installStage={updateStage}
+          progress={updateProgress}
+          errorMessage={updateError}
+          onStartUpdate={handleStartUpdate}
+          onClose={closeUpdateDialog}
+        />
+      )}
+    </>
   );
 }
 

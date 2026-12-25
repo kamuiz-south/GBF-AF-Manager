@@ -10,6 +10,11 @@ export const en = {
     "UI_SEARCH": "Search",
     "UI_ALL": "All",
     "UI_NONE": "None",
+    "STATUS_CHECK": "Check",
+    "STATUS_CHECKED": "Checked",
+    "SETTING_PROTECT_CHECKED": "Protect Checked AFs",
+    "SETTING_PROTECT_CHECKED_DESC": "Excludes AFs marked as checked in-game from discard selection.",
+    "HELP_CHECKED_ICON": "Checked (Marked as checked in-game)",
     "CONFIRM_CLEAR_ALL_DATA": "Are you sure you want to delete all AF data? This action cannot be undone.",
     "MESSAGE_ALL_DATA_CLEARED": "All AF data has been deleted.",
 

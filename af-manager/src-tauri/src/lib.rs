@@ -453,9 +453,65 @@ fn is_portable() -> bool {
     is_portable_mode()
 }
 
+/// ビルド時に埋め込まれた更新署名の公開鍵。秘密鍵は配布物に含めない。
+fn updater_public_key() -> Option<&'static str> {
+    option_env!("TAURI_UPDATER_PUBLIC_KEY")
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+}
+
+/// インストール版で自動更新が設定済みかどうかを返す。
+/// ポータブル版は自動更新の対象外。
+#[tauri::command]
+fn is_updater_configured() -> bool {
+    !is_portable_mode() && updater_public_key().is_some()
+}
+
+/// 更新確認で見つかった GitHub のリリースページを既定のブラウザで開く。
+/// 外部URLを無制限に開かないよう、このアプリのGitHubリポジトリ配下だけを許可する。
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    const ALLOWED_PREFIX: &str = "https://github.com/kamuiz-south/GBF-AF-Manager/";
+    if !url.starts_with(ALLOWED_PREFIX) {
+        return Err("Unsupported URL".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open URL: {e}"))
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open URL: {e}"))
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open URL: {e}"))
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", unix)))]
+    {
+        Err("Opening external URLs is not supported on this platform".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         // 二重起動時は既存ウィンドウを前面に出す（データ/HTTPサーバーの二重化を防ぐ）
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -464,11 +520,24 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_process::init());
+
+    // 公開鍵がビルド時に指定されているインストール版だけUpdaterを有効化する。
+    // ポータブル版は差し替え更新のため対象外。
+    if !is_portable_mode() {
+        if let Some(pubkey) = updater_public_key() {
+            builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(pubkey).build());
+        }
+    }
+
+    builder
         .invoke_handler(tauri::generate_handler![
             set_window_state_enabled,
             get_http_server_info,
             set_http_port_config,
-            is_portable
+            is_portable,
+            is_updater_configured,
+            open_external_url
         ])
         .setup(|app| {
             // ウィンドウ状態保存設定の読み込み

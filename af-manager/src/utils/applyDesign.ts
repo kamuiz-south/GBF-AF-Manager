@@ -6,7 +6,16 @@ const DEFAULT_FONT_FAMILY = "'Inter', 'Segoe UI', system-ui, sans-serif";
 export const THEME_CACHE_KEY = 'af-manager-theme';
 
 export function resolveDesign(design?: Partial<AppDesignSettings>): AppDesignSettings {
-    return { ...DEFAULT_DESIGN, ...(design ?? {}) };
+    return {
+        ...DEFAULT_DESIGN,
+        ...(design ?? {}),
+        // Merge nested status colors so settings saved before a new status was added
+        // still receive the default color for that status.
+        statusColors: {
+            ...DEFAULT_DESIGN.statusColors!,
+            ...(design?.statusColors ?? {}),
+        },
+    };
 }
 
 /**

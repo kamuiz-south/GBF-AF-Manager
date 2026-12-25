@@ -25,6 +25,8 @@ import { alertUnnecessaryKeeps } from '../utils/alertUnnecessaryKeeps';
 import { useAppStore } from '../store/useAppStore';
 import { useTranslation, type TranslationKey } from '../i18n';
 import { translateSkill, truncateSkill } from '../utils/skillMapping';
+import { resolveDesign } from '../utils/applyDesign';
+import { getFooterStatusLabel, type FooterStatusKey } from '../utils/statusLabels';
 import FontSelect from '../components/FontSelect';
 
 type HttpServerInfo = {
@@ -218,13 +220,14 @@ export default function SettingsTab() {
         const latestTabZoom = latest?.design?.tabZoom;
         const settingsToSave: Settings = {
             ...normalizedSettings,
+            discardBehavior: resolveDiscardBehavior(normalizedSettings.discardBehavior),
             // 更新履歴側で変更される設定は、このタブの古いローカル状態で
             // 上書きしないよう最新値を引き継ぐ。
             upgradeLogShowAllArtifacts: latest?.upgradeLogShowAllArtifacts ?? normalizedSettings.upgradeLogShowAllArtifacts,
             upgradeLogMaxCount: latest?.upgradeLogMaxCount ?? normalizedSettings.upgradeLogMaxCount,
             ...(latestTabZoom === undefined
                 ? {}
-                : { design: { ...DEFAULT_DESIGN, ...(normalizedSettings.design ?? {}), tabZoom: latestTabZoom } }),
+                : { design: resolveDesign({ ...(normalizedSettings.design ?? {}), tabZoom: latestTabZoom }) }),
         };
         await db.settings.put(settingsToSave);
         await persistPortConfig(settingsToSave);
@@ -262,7 +265,11 @@ export default function SettingsTab() {
                         throw new Error(language === 'en' ? 'Invalid JSON format.' : '不正なJSONデータです。');
                     }
 
-                    if (parsed.af_collector === true || Array.isArray(parsed.list)) {
+                    if (
+                        parsed.af_collector === true ||
+                        Array.isArray(parsed.list) ||
+                        (Array.isArray(parsed.artifacts) && !parsed.settings && !parsed.memos && !parsed.conditions && !parsed.groups)
+                    ) {
                         showToast(language === 'en' ? 'Error: This file is an Artifact Data file, not a Backup.\nPlease import it from the "AF Data Acquisition" tab.' : 'エラー：これはAF取込用のデータファイルです。\n「AFデータ取得」タブの画面から取り込んでください。', 'error');
                         return;
                     }
@@ -428,23 +435,27 @@ export default function SettingsTab() {
     };
 
     // デザイン設定
-    const currentDesign = { ...DEFAULT_DESIGN, ...(settings.design ?? {}) };
+    const currentDesign = resolveDesign(settings.design);
     const updateDesign = (patch: Partial<typeof DEFAULT_DESIGN>, persist: boolean = true) => {
-        const newDesign = { ...currentDesign, ...patch };
+        const newDesign = resolveDesign({ ...currentDesign, ...patch });
         setSettings(prev => ({ ...prev, design: newDesign })); // Update React state first
         if (persist) {
             // Always read from DB to avoid overwriting fields managed elsewhere
             // (e.g. tabZoom updated from App, skillFilterFields).
             db.settings.get('global').then(latest => {
                 const base = latest ?? settings;
-                const persistedDesign = { ...DEFAULT_DESIGN, ...(base.design ?? {}), ...patch };
+                const persistedDesign = resolveDesign({
+                    ...(base.design ?? {}),
+                    ...newDesign,
+                    tabZoom: base.design?.tabZoom ?? newDesign.tabZoom,
+                });
                 db.settings.put({ ...base, design: persistedDesign }).catch(console.error);
                 // ローカルの未保存デザイン変更を保ったまま、外部更新される
                 // tabZoom だけを最新値に同期する。
                 setSettings(prev => ({
                     ...prev,
                     design: {
-                        ...(prev.design ?? DEFAULT_DESIGN),
+                        ...resolveDesign(prev.design),
                         tabZoom: persistedDesign.tabZoom,
                     },
                 }));
@@ -460,11 +471,12 @@ export default function SettingsTab() {
         });
     };
     const resetDesign = () => {
-        const newSettings = { ...settings, design: { ...DEFAULT_DESIGN }, pageLimit: DEFAULT_PAGE_LIMIT };
+        const defaultDesign = resolveDesign();
+        const newSettings = { ...settings, design: defaultDesign, pageLimit: DEFAULT_PAGE_LIMIT };
         setSettings(newSettings);
         db.settings.get('global').then(latest => {
             const base = latest ?? settings;
-            db.settings.put({ ...base, design: { ...DEFAULT_DESIGN }, pageLimit: DEFAULT_PAGE_LIMIT }).catch(console.error);
+            db.settings.put({ ...base, design: resolveDesign(), pageLimit: DEFAULT_PAGE_LIMIT }).catch(console.error);
         });
     };
 
@@ -1329,6 +1341,13 @@ export default function SettingsTab() {
                     </label>
                     <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.8rem', cursor: 'pointer', fontSize: 'var(--font-size-main)' }}>
                         <input type="checkbox" style={{ marginTop: '3px' }}
+                            checked={discard.protectChecked}
+                            onChange={e => updateDiscardSettings({ protectChecked: e.target.checked })}
+                        />
+                        <span><strong>{t('SETTING_PROTECT_CHECKED')}</strong><br /><span style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)' }}>{t('SETTING_PROTECT_CHECKED_DESC')}</span></span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.8rem', cursor: 'pointer', fontSize: 'var(--font-size-main)' }}>
+                        <input type="checkbox" style={{ marginTop: '3px' }}
                             checked={discard.treatUnnecessaryAsDiscard}
                             onChange={e => updateDiscardSettings({ treatUnnecessaryAsDiscard: e.target.checked })}
                         />
@@ -1778,14 +1797,16 @@ export default function SettingsTab() {
                     </div>
                     
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                        {[
-                            { key: 'fav', label: language === 'en' ? 'Fav' : 'お気に入り', text: 'Fav' },
-                            { key: 'trash', label: language === 'en' ? 'Trash' : '不用品', text: 'Trash' },
-                            { key: 'keep', label: language === 'en' ? 'Keep' : '確保提案', text: 'Keep' },
-                            { key: 'discard', label: language === 'en' ? 'Discard' : '廃棄提案', text: language === 'en' ? 'Discard' : '廃棄' },
-                            { key: 'conflict', label: language === 'en' ? 'Discard?' : 'お気に入りかつ廃棄提案', text: language === 'en' ? 'Discard?' : '廃棄？' }
-                        ].map(({ key, label, text }) => {
-                            const config = (currentDesign.statusColors as any)?.[key] || (DEFAULT_DESIGN.statusColors as any)[key];
+                        {([
+                            { key: 'fav' as FooterStatusKey, label: language === 'en' ? 'Fav' : 'お気に入り' },
+                            { key: 'trash' as FooterStatusKey, label: language === 'en' ? 'Trash' : '不用品' },
+                            { key: 'checked' as FooterStatusKey, label: t('STATUS_CHECKED') },
+                            { key: 'keep' as FooterStatusKey, label: language === 'en' ? 'Keep' : '確保提案' },
+                            { key: 'discard' as FooterStatusKey, label: language === 'en' ? 'Discard' : '廃棄提案' },
+                            { key: 'conflict' as FooterStatusKey, label: language === 'en' ? 'Discard?' : 'お気に入りかつ廃棄提案' }
+                        ]).map(({ key, label }) => {
+                            const config = currentDesign.statusColors?.[key] ?? DEFAULT_DESIGN.statusColors![key];
+                            const previewText = getFooterStatusLabel(key, language, config.useEnglish);
                             return (
                                 <div key={key} className="settings-status-row" style={{ 
                                     display: 'flex', alignItems: 'center', gap: '0.8rem', 
@@ -1799,7 +1820,7 @@ export default function SettingsTab() {
                                         boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
                                         flexShrink: 0
                                     }}>
-                                        {text}
+                                        {previewText}
                                     </div>
                                     <span style={{ fontSize: 'var(--font-size-main)', fontWeight: 500, color: 'var(--text-main)', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
@@ -1826,6 +1847,19 @@ export default function SettingsTab() {
                                                         fontWeight: 600
                                                     }}>B</button>
                                         </div>
+                                        {language !== 'en' && (
+                                            <label
+                                                title="日本語表示のときもこのステータスを英字表記にする"
+                                                style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer', fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={!!config.useEnglish}
+                                                    onChange={e => updateDesign({ statusColors: { ...currentDesign.statusColors, [key]: { ...config, useEnglish: e.target.checked } } as any })}
+                                                />
+                                                英字
+                                            </label>
+                                        )}
                                     </div>
                                 </div>
                             );

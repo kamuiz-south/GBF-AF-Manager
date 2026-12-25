@@ -1,4 +1,5 @@
 import { db } from '../db';
+import type { AppArtifact } from '../types';
 
 export async function exportDatabase(language?: 'ja' | 'en') {
     const artifacts = await db.artifacts.toArray();
@@ -16,7 +17,13 @@ export async function importDatabase(jsonString: string) {
     const data = JSON.parse(jsonString);
     // Use transaction to ensure UI observers (CriteriaTab) don't see inconsistent state (conditions without their groups)
     await db.transaction('rw', [db.artifacts, db.memos, db.conditions, db.groups, db.settings], async () => {
-        if (data.artifacts) await db.artifacts.bulkPut(data.artifacts);
+        if (data.artifacts) {
+            const normalizedArtifacts = (Array.isArray(data.artifacts) ? data.artifacts : []).map((artifact: AppArtifact) => ({
+                ...artifact,
+                is_checked: artifact.is_checked === true,
+            }));
+            await db.artifacts.bulkPut(normalizedArtifacts);
+        }
         if (data.memos) await db.memos.bulkPut(data.memos);
         if (data.conditions) await db.conditions.bulkPut(data.conditions);
         if (data.groups && db.groups) await db.groups.bulkPut(data.groups);
